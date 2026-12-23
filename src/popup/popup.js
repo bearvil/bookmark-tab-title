@@ -18,6 +18,7 @@ const SAVE_DELAY_MS = 350;
 
 localize();
 $('open-options').addEventListener('click', () => chrome.runtime.openOptionsPage());
+$('advanced').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL(`src/options/options.html?advanced=${state.bookmark.id}`) });
 
 // ?tab=<id> shows a given tab, for when the popup is opened as a normal page (e.g. in tests).
 const tabParam = Number(new URLSearchParams(location.search).get('tab'));
@@ -35,7 +36,10 @@ async function render() {
   // The page's own bookmark turned off: the popup shows it, so it can be turned on again.
   if (state?.supported && !state.bookmark && state.own) state = { ...state, ...state.own, own: undefined };
   showOnOff();
+  $('tab-only').hidden = !state?.supported;
   if (!state?.supported) return show('state-unsupported');
+  $('tab-name').value = state.tabName;
+  $('tab-clear').hidden = !state.tabName;
   if (!state.bookmark) return show('state-none');
   show('state-bookmark');
   paint();
@@ -44,10 +48,29 @@ async function render() {
 
 let onOff = { all: true, off: new Set() };
 
+async function saveTabName(name) {
+  const ok = await chrome.runtime.sendMessage({
+    type: 'set-tab-name', tabId: tab.id, origin: new URL(tab.url).origin, name,
+  });
+  $('tab-status').textContent = t(ok ? 'saved' : 'tabSaveError');
+  if (!ok) return;
+  state.tabName = name;
+  $('tab-name').value = name;
+  $('tab-clear').hidden = !name;
+}
+
+$('tab-only').onsubmit = (event) => {
+  event.preventDefault();
+  saveTabName($('tab-name').value.trim());
+};
+$('tab-name').oninput = () => { $('tab-status').textContent = ''; };
+$('tab-clear').onclick = () => saveTabName('');
+
 // The switches for every bookmark and for this one, the note why the tab keeps the page title, and dimmed choices.
 async function showOnOff() {
   onOff = await getOnOff();
   $('on-all').checked = onOff.all;
+  $('tab-paused').hidden = onOff.all || !!state?.bookmark;
   if (!state?.bookmark) return;
   const on = !onOff.off.has(normalizeUrl(state.bookmark.url));
   $('bookmark-on').checked = on;
@@ -83,6 +106,7 @@ function paint() {
   showNote();
 
   const address = normalizeUrl(bookmark.url);
+  $('advanced').textContent = t(state.scope === 'advanced' ? 'editRule' : 'scope_advanced');
   for (const radio of document.querySelectorAll('[name="scope"]')) radio.checked = radio.value === state.scope;
   document.querySelector('[data-detail="exact"]').textContent = address;
   document.querySelector('[data-detail="below"] [data-field="address"]').textContent = address.replace(/\?.*$/, '');
@@ -126,7 +150,7 @@ async function saveScope(scope) {
     return refreshScope();
   }
   // Picking "contains" starts from the saved text or a suggestion from the bookmark's address.
-  const text = state.text || suggestText(url);
+  const text = (state.scope === 'contains' && state.text) || suggestText(url);
   $('contains-text').value = text;
   $('contains-row').hidden = false;
   $('contains-text').focus();

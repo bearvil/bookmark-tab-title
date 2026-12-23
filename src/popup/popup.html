@@ -23,6 +23,21 @@
       </button>
     </header>
 
+    <form id="tab-only" class="group" hidden>
+      <div class="field-label">
+        <label for="tab-name" class="text-body text-strong" data-i18n="tabOnly" data-i18n-attr="title:tabHint"></label>
+        <span id="tab-status" class="text-caption tone-secondary" role="status"></span>
+      </div>
+      <div class="field-row">
+        <span class="field-wrap">
+          <input id="tab-name" class="field field--dense" maxlength="256" autocomplete="off" data-i18n-attr="title:tabHint" />
+        </span>
+        <button class="button button--primary button--compact" type="submit" data-i18n="tabSave"></button>
+        <button class="button button--ghost button--compact" type="button" id="tab-clear" data-i18n="tabClear" hidden></button>
+      </div>
+      <p id="tab-paused" class="text-caption tone-secondary" data-i18n="pausedNote" hidden></p>
+    </form>
+
     <!-- The bookmark that names the page in this tab -->
     <main id="state-bookmark" class="stack" hidden>
       <section class="surface">
@@ -84,6 +99,7 @@
           </label>
         </div>
       </div>
+      <button class="button button--compact" id="advanced" type="button" data-i18n="scope_advanced"></button>
     </main>
 
     <!-- Web page that is not a bookmark -->

@@ -838,6 +838,75 @@ await check('after an extension update the old copy of the script does not take 
   await up.close();
 });
 
+await check('advanced editor validates regex, updates open tabs and switches back to query fallback', async () => {
+  const id = await bookmark.create('Advanced', `${base}/s/advanced`);
+  const options = await optionsPage();
+  const row = options.locator(`li[data-id="${id}"]`);
+  const target = await context.newPage();
+  await target.goto(`${base}/s/77?x=1`);
+  await row.locator('select').selectOption('advanced');
+  await options.fill('#pattern', '/s/*');
+  await options.fill('#test-url', target.url());
+  if (!(await options.isVisible('#advanced[open]')) || await options.locator('#preview').evaluate(e => e.classList.contains('tone-danger'))) throw Error('preview');
+  await options.click('#save-rule');
+  await expectTitle(target, 'Advanced');
+  await row.locator('[data-field="edit-rule"]').click();
+  await options.check('[name="mode"][value="regex"]');
+  await options.fill('#pattern', '[');
+  if (!await options.isDisabled('#save-rule')) throw Error('invalid regex accepted');
+  await options.fill('#pattern', '^/s/[0-9]+$');
+  await options.click('#save-rule');
+  await target.goto(`${base}/s/88?x=2`);
+  await expectTitle(target, 'Advanced');
+  await row.locator('select').selectOption('exact');
+  await expectTitle(target, 'Page /s/88');
+  await target.goto(`${base}/s/advanced?x=2`);
+  await expectTitle(target, 'Page /s/advanced');
+  await options.check('#ignore-query');
+  await expectTitle(target, 'Advanced');
+  await options.uncheck('#ignore-query');
+  await expectTitle(target, 'Page /s/advanced');
+  await target.close();
+  await options.close();
+});
+
+await check('temporary names are separate for identical URLs, survive reload and expire on close', async () => {
+  const url = `${base}/s/twins`;
+  const id = await bookmark.create('Shared', url);
+  const first = await context.newPage();
+  await first.goto(url);
+  await expectTitle(first, 'Shared');
+  const firstId = await tabIdOf(url);
+  const popup = await popupFor(url);
+  await popup.fill('#tab-name', 'First');
+  await popup.press('#tab-name', 'Enter');
+  await expectTitle(first, 'First');
+  const second = await context.newPage();
+  await second.goto(url);
+  await expectTitle(second, 'Shared');
+  const secondId = await sw.evaluate(async ([url, id]) =>
+    (await chrome.tabs.query({ url })).find(t => t.id !== id).id, [url, firstId]);
+  await popup.goto(`chrome-extension://${extensionId}/src/popup/popup.html?tab=${secondId}`);
+  await popup.fill('#tab-name', 'Second');
+  await popup.click('#tab-only button[type=submit]');
+  await expectTitle(second, 'Second');
+  await first.reload();
+  await expectTitle(first, 'First');
+  await popup.click('#tab-clear');
+  await expectTitle(second, 'Shared');
+  await first.goto(`${base}/s/no-bookmark`);
+  await expectTitle(first, 'First');
+  await first.goto(`http://localhost:${server.address().port}/s/twins`);
+  if (await first.title() === 'First') throw Error('alias crossed origin');
+  await first.goto(url);
+  await expectTitle(first, 'First');
+  await first.close();
+  await popup.waitForFunction(async key => !(key in await chrome.storage.session.get(key)), `tabName:${firstId}`);
+  await popup.close();
+  await second.close();
+  await bookmark.remove(id);
+});
+
 await context.close();
 server.close();
 server2.close();

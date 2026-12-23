@@ -17,7 +17,7 @@ const html = sources('src/', '.html').join('\n');
 const code = `${html}\n${sources('src/', '.js').join('\n')}`;
 
 // Keys built from a name at run time: filter_<value>, sort_<value>, scope_<scope>, menuScope_<scope>.
-const SCOPES = ['exact', 'below', 'contains', 'host'];
+import { SCOPES } from '../src/match.js';
 const built = [
   ...['all', 'wider', ...SCOPES, 'off'].map((v) => `filter_${v}`),
   ...['browser', 'name', 'host', 'scope'].map((v) => `sort_${v}`),

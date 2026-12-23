@@ -60,3 +60,21 @@ body {
   gap: var(--space-sm);
   margin: 0;
 }
+#advanced {
+  margin: auto;
+  width: min(34rem, 94vw);
+  background: var(--base);
+  color: var(--text-primary);
+  padding: 1.5rem;
+  border: 1px solid var(--border-1);
+  border-radius: 1rem;
+}
+#advanced::backdrop { background: rgb(0 0 0 / 60%); }
+#advanced .segmented { align-self: flex-start; }
+#advanced .actions label { cursor: pointer; }
+#advanced input[type="checkbox"] { accent-color: var(--accent); }
+#advanced .button:disabled { opacity: .5; cursor: default; }
+#advanced .field { font-family: monospace; }
+#preview { color: var(--accent); }
+#preview.tone-danger { color: var(--text-danger); }
+[data-field="edit-rule"] { display: block; max-width: 100%; }

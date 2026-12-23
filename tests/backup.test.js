@@ -106,7 +106,7 @@ test('a bookmark exported with the default gets the default back on import', () 
   const plan = planImport(parseBackup(JSON.stringify(file)), false);
   assert.deepEqual(plan, {
     set: {},
-    remove: ['appendPageTitle', 'disabled', 'scope:localhost:8440', 'title:localhost:8440', 'off:localhost:8440'],
+    remove: ['ignoreQuery', 'appendPageTitle', 'disabled', 'scope:localhost:8440', 'title:localhost:8440', 'off:localhost:8440'],
   });
 });
 
@@ -119,4 +119,13 @@ test('turned off, for every bookmark and per bookmark, goes into the file and ba
   assert.equal(set.disabled, true);
   assert.equal(set['off:e.com/docs'], true);
   assert.equal(set['off:plain.com'], undefined);
+});
+test('advanced rules and query choice round-trip, broken patterns are skipped', () => {
+  const rule = { scope: 'advanced', mode: 'regex', text: '^/a\\d+', ignoreCase: true, includeQuery: false, includeHash: true };
+  const settings = { ignoreQuery: true, 'scope:e.com/a': rule };
+  const file = buildExport(settings, []);
+  file.bookmarks.push({ ...rule, address: 'x.com', text: '[' });
+  const parsed = parseBackup(JSON.stringify(file));
+  assert.equal(parsed.skipped, 1);
+  assert.deepEqual(planImport(parsed, false).set, settings);
 });

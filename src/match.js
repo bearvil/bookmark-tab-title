@@ -1,4 +1,5 @@
 // Matches tab URLs against bookmarks. No chrome.* APIs, so it can be tested in Node.
+import { patternMatches } from './pattern.js';
 
 // Loose key: no protocol, "www.", #fragment or trailing slash.
 // That way the bookmark "http://example.com/" also matches "https://www.example.com#x".
@@ -56,6 +57,7 @@ export function hostOf(raw) {
 export function buildIndex(tree) {
   const exact = new Map();
   const loose = new Map();
+  const paths = new Map();
   const walk = (nodes) => {
     for (const node of nodes) {
       const title = node.title?.trim();
@@ -63,13 +65,19 @@ export function buildIndex(tree) {
         const bookmark = { id: node.id, title, url: node.url };
         if (!exact.has(node.url)) exact.set(node.url, bookmark);
         const key = normalizeUrl(node.url);
-        if (key && !loose.has(key)) loose.set(key, bookmark);
+        if (key && !loose.has(key)) {
+          loose.set(key, bookmark);
+          const path = key.split('?')[0];
+          // Prefer a query-free bookmark. Don't guess between multiple account URLs.
+          if (key === path || !paths.has(path)) paths.set(path, bookmark);
+          else if (!loose.has(path)) paths.set(path, null);
+        }
       }
       if (node.children) walk(node.children);
     }
   };
   walk(tree);
-  return { exact, loose };
+  return { exact, loose, paths };
 }
 
 // The first URL wins (the tab's current URL), then the others (e.g. the URL before a redirect).
@@ -88,7 +96,7 @@ export function findBookmark(index, ...urls) {
 // below:    the address and the pages under it, in a tab that came through the bookmark.
 // contains: every page of the bookmark's host whose address contains one of the given texts, in any tab.
 // host:     every page of the bookmark's host, in a tab that came through the bookmark.
-export const SCOPES = ['exact', 'below', 'contains', 'host'];
+export const SCOPES = ['exact', 'below', 'contains', 'host', 'advanced'];
 
 const pathOf = (url) => url.pathname.replace(/\/+$/, '');
 
@@ -152,13 +160,13 @@ export function suggestText(raw) {
 
 // Which bookmark names the page; the most specific one wins:
 // 1. a bookmark of this very address (also the address before a same-site redirect, see background.js);
-// 2. a "contains" bookmark of this host whose text is in the address (longest text first);
+// 2. advanced patterns, then query-free fallback, then "contains" (longest text first);
 // 3. a "below" bookmark the tab came through, with the page under its address (deepest first);
 // 4. the "whole host" bookmark the tab came through last.
 // scopes: Map of normalized bookmark URL → { scope, text }. trail: bookmark URLs the tab visited on this host,
 // oldest first. off: normalized URLs of the bookmarks turned off, which never name a page; when the page's own
 // bookmark is one of them, it is returned as `own` (the popup shows it, so it can be turned on again).
-export function resolve(index, scopes, { url, loaded = [], trail = [], off = new Set() }) {
+export function resolve(index, scopes, { url, loaded = [], trail = [], off = new Set(), ignoreQuery = false }) {
   const isOff = (bookmark) => off.has(normalizeUrl(bookmark.url));
   const direct = findBookmark(index, url, ...loaded);
   const settingOf = (bookmark) => scopes.get(normalizeUrl(bookmark.url)) ?? { scope: 'exact' };
@@ -170,7 +178,18 @@ export function resolve(index, scopes, { url, loaded = [], trail = [], off = new
   const offer = (bookmark, via, rank, weight) => {
     if (!best || rank > best.rank || (rank === best.rank && weight >= best.weight)) best = { bookmark, via, rank, weight };
   };
+  if (ignoreQuery && !direct) {
+    const fallback = index.paths.get(normalizeUrl(url)?.split('?')[0]);
+    if (fallback && !isOff(fallback)) offer(fallback, 'path', 4, 0);
+  }
   for (const [key, setting] of scopes) {
+    if (setting.scope === 'advanced') {
+      const bookmark = index.loose.get(key);
+      if (bookmark && !isOff(bookmark) && patternMatches(setting, bookmark.url, url)) {
+        offer(bookmark, 'advanced', 5, setting.text.length);
+      }
+      continue;
+    }
     if (setting.scope !== 'contains') continue;
     const bookmark = index.loose.get(key);
     const length = bookmark && !isOff(bookmark) && hostOf(bookmark.url) === host ? containsMatch(setting.text, url) : 0;
@@ -199,6 +218,6 @@ export function recordVisit(trail, host, bookmarkUrl) {
 // (other bookmarks never name other pages, and must not push those out of the trail), any page of another host
 // ends the trail.
 export function nextTrail(trail, host, found) {
-  if (found.via === 'address' && ['below', 'host'].includes(found.scope)) return recordVisit(trail, host, found.bookmark.url);
+  if (['address', 'path'].includes(found.via) && ['below', 'host'].includes(found.scope)) return recordVisit(trail, host, found.bookmark.url);
   return trail?.host === host ? trail : null;
 }
