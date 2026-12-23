@@ -1,9 +1,51 @@
-/* Layout only — every visual comes from tokens.css and components.css. */
 body {
-  width: 400px;
-  padding: var(--space-lg);
+  width: 460px;
+  height: 600px;
+  padding: var(--space-md) var(--space-lg);
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: var(--space-sm);
+}
+
+/* Chrome caps toolbar popups at 600px. Keep the button accessible when
+   extra fields or longer translations expand the list. */
+#state-bookmark {
+  flex: 1;
+  min-height: 0;
+  gap: var(--space-sm);
+}
+
+#state-bookmark > .surface,
+#advanced {
+  flex-shrink: 0;
+}
+
+#state-bookmark > .group {
+  min-height: 0;
+}
+
+#scope {
+  overflow-y: auto;
+}
+
+#scope > .row {
+  padding-block: 6px;
+}
+
+#state-none,
+#state-unsupported {
+  margin-block: auto;
+}
+
+#advanced {
+  align-self: center;
+  margin-top: auto;
+  background: #061d22;
+  color: #d4faf4;
+  border-color: #326065;
+}
+
+#advanced:hover {
+  background: #10363b;
 }
 

@@ -25,6 +25,11 @@
   "popupAddBookmark": {
     "message": "Bookmark this page"
   },
+  "tabOnly": { "message": "This tab only" },
+  "tabHint": { "message": "Applies on this site until the tab closes. Your bookmark stays unchanged." },
+  "tabSave": { "message": "Save" },
+  "tabClear": { "message": "Clear" },
+  "tabSaveError": { "message": "Couldn’t save. Reopen the popup." },
   "fieldName": {
     "message": "Bookmark name"
   },
@@ -97,6 +102,24 @@
   "scopeLabel": {
     "message": "Where this name is used"
   },
+  "scope_advanced": { "message": "Advanced: wildcard or regex" },
+  "menuScope_advanced": { "message": "Advanced: wildcard or regex…" },
+  "filter_advanced": { "message": "Advanced" },
+  "editRule": { "message": "Edit advanced rule" },
+  "ignoreQuery": { "message": "Ignore query parameters" },
+  "queryHint": { "message": "Match bookmarks by host and path when the query changes. Exact matches and advanced rules take priority." },
+  "patternLabel": { "message": "Path pattern on this host" },
+  "wildcard": { "message": "Wildcard" },
+  "wildcardHint": { "message": "Match the entire path. * matches any text, including slashes. Example: /projects/*/issues*" },
+  "regexHint": { "message": "Search the path using RE2 without delimiters. Example: ^/projects/[0-9]+/issues" },
+  "includeQuery": { "message": "Include ?query" },
+  "includeHash": { "message": "Include #fragment" },
+  "ignoreCase": { "message": "Ignore case" },
+  "testLabel": { "message": "Test pattern against a URL" },
+  "patternYes": { "message": "Pattern matches" },
+  "patternNo": { "message": "Pattern does not match" },
+  "invalidPattern": { "message": "Enter a valid pattern (up to 512 characters). RE2 excludes lookaround and backreferences." },
+  "saveRule": { "message": "Save rule" },
   "scope_exact": {
     "message": "Only this address"
   },
@@ -335,7 +358,7 @@
     "message": "When several bookmarks fit"
   },
   "howWins": {
-    "message": "The most specific one wins: first the page's own bookmark, then “Pages whose address contains”, then “This address and below”, and last the most recent “The whole site” bookmark the tab has opened. After a page that has its own bookmark, the next page goes back to the whole-site name."
+    "message": "The page’s own bookmark wins, followed by advanced rules (longest pattern first), matching without query parameters, “Pages whose address contains”, “This address and below” and finally “The whole site”."
   },
   "howTrail": {
     "message": "“This address and below” and “The whole site” stop when the tab leaves the site; a link opened in a new tab keeps them. The setting is shared: you can change it here, in the popup, or by right-clicking a page."

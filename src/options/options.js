@@ -1,7 +1,10 @@
 // Options page (B): every web bookmark with how far its name reaches, by folder or as one list.
 import { hostOf, normalizeUrl, SCOPES, suggestText } from '../match.js';
+import { patternSetting, patternMatches, validPattern } from '../pattern.js';
 import {
   getAllScopes,
+  getIgnoreQuery,
+  setIgnoreQuery,
   getAppendPageTitle,
   getOnOff,
   getTitleOverrides,
@@ -130,7 +133,10 @@ function showSetting(row, setting) {
   row.dataset.scope = setting.scope;
   select.value = setting.scope;
   text.hidden = setting.scope !== 'contains';
-  if (document.activeElement !== text) text.value = setting.text ?? '';
+  if (document.activeElement !== text) text.value = text.hidden ? '' : setting.text ?? '';
+  const edit = row.querySelector('[data-field="edit-rule"]');
+  edit.hidden = setting.scope !== 'advanced';
+  if (!edit.hidden) edit.textContent = `${t('editRule')} · ${setting.mode === 'regex' ? 'Regex' : t('wildcard')}: ${setting.text}`;
 }
 
 function renderRow(bookmark) {
@@ -161,7 +167,12 @@ function renderRow(bookmark) {
   titleSwitch.checked = pageTitleOf(row.dataset.key);
   titleSwitch.addEventListener('change', () => setPageTitleFor(bookmark.url, titleSwitch.checked));
 
+  row.querySelector('[data-field="edit-rule"]').onclick = () => editRule(bookmark);
   select.addEventListener('change', () => {
+    if (select.value === 'advanced') {
+      select.value = row.dataset.scope;
+      return editRule(bookmark);
+    }
     if (select.value !== 'contains') return setScope(bookmark.url, select.value);
     text.value ||= suggestText(bookmark.url);
     text.hidden = false;
@@ -273,6 +284,7 @@ async function render() {
 // disappear from a filtered view while it is being edited.
 async function refreshScopes() {
   scopes = await getAllScopes();
+  $('ignore-query').checked = await getIgnoreQuery();
   for (const row of document.querySelectorAll('li[data-key]')) showSetting(row, scopes.get(row.dataset.key) ?? { scope: 'exact' });
   showCounts();
 }
@@ -316,6 +328,54 @@ for (const radio of document.querySelectorAll('[name="view"]')) {
   });
 }
 onScopesChanged(refreshScopes);
+$('ignore-query').onchange = (event) => setIgnoreQuery(event.target.checked);
+$('ignore-query').checked = await getIgnoreQuery();
+
+let editing;
+const form = $('rule-form');
+function editRule(bookmark) {
+  editing = bookmark;
+  const rule = settingOf(bookmark);
+  $('rule-title').textContent = `${hostOf(bookmark.url)} · ${bookmark.title}`;
+  form.elements.mode.value = rule.mode ?? 'wildcard';
+  $('pattern').value = rule.scope === 'advanced' ? rule.text : new URL(bookmark.url).pathname;
+  $('include-query').checked = !!rule.includeQuery;
+  $('include-hash').checked = !!rule.includeHash;
+  $('ignore-case').checked = !!rule.ignoreCase;
+  $('test-url').value = bookmark.url;
+  preview();
+  $('advanced').showModal();
+  $('pattern').select();
+}
+
+function preview() {
+  const rule = patternSetting({
+    mode: form.elements.mode.value, text: $('pattern').value,
+    includeQuery: $('include-query').checked, includeHash: $('include-hash').checked,
+    ignoreCase: $('ignore-case').checked,
+  });
+  $('syntax').textContent = t(rule.mode === 'regex' ? 'regexHint' : 'wildcardHint');
+  const valid = validPattern(rule);
+  const matches = valid && patternMatches(rule, editing.url, $('test-url').value);
+  $('preview').textContent = t(!valid ? 'invalidPattern' : matches ? 'patternYes' : 'patternNo');
+  $('preview').classList.toggle('tone-danger', !matches);
+  $('save-rule').disabled = !valid;
+  return valid ? rule : null;
+}
+form.oninput = preview;
+$('cancel-rule').onclick = () => $('advanced').close();
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  const rule = preview();
+  if (!rule) return;
+  try {
+    await setScope(editing.url, 'advanced', rule);
+    $('advanced').close();
+  } catch {
+    $('preview').textContent = t('importErrorQuota');
+    $('preview').classList.add('tone-danger');
+  }
+};
 
 // --- Settings file: export, and import with a summary before anything is written.
 let pendingImport = null;
@@ -355,6 +415,7 @@ $('import-file').addEventListener('change', async () => {
   }
   const { total, matching, other, skipped } = summarize(parsed, data.all);
   const lines = [t('importSummary', String(total), String(matching), String(other))];
+  if (parsed.ignoreQuery !== undefined) lines.push(`${t('ignoreQuery')}: ${t(parsed.ignoreQuery ? 'stateOn' : 'stateOff')}.`);
   if (parsed.onForAll !== undefined) lines.push(t('importSummaryOn', t(parsed.onForAll ? 'stateOn' : 'stateOff')));
   if (parsed.pageTitleForAll !== undefined) lines.push(t('importSummaryAll', t(parsed.pageTitleForAll ? 'stateOn' : 'stateOff')));
   if (skipped) lines.push(t('importSkipped', String(skipped)));
@@ -386,6 +447,9 @@ for (const event of ['onCreated', 'onChanged', 'onRemoved', 'onMoved', 'onImport
 
 await loadView();
 await render();
+const advancedId = new URLSearchParams(location.search).get('advanced');
+const target = data.all.find((bookmark) => bookmark.id === advancedId);
+if (target) editRule(target);
 if (editId) {
   if (view.mode === 'folders') paint(new Set([...view.open, ...foldersAbove(editId)]));
   const row = document.querySelector(`li[data-id="${CSS.escape(editId)}"]`);

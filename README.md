@@ -29,13 +29,25 @@ Too many tabs called "Inbox", "Dashboard" or "Login"? Give them the names you al
 
 ## Features
 
+- **This tab only**: enter a name in the popup and press Enter or Save. Two tabs at the same URL can have different names, even without a bookmark. The temporary name takes priority on the same origin (protocol, host and port), survives reloads and is forgotten on close. Clear it to restore normal naming. Temporary names are never synced or exported.
+
 - 🔖 **Bookmark name as the tab title** for every page you have bookmarked.
 - ⚡ **Updates right away** when you add, rename or delete a bookmark. Deleting it restores the page's own title.
 - 🧭 **Survives redirects and SPA navigation** within the same site (bookmark `example.com` → `example.com/login`). A page on another site never gets your bookmark name.
 - 🎯 **Per-bookmark reach**: only the address, everything below it, pages containing a text, or the whole site.
 - 📝 **Optional page title** after the bookmark name, e.g. "Mail — (3) Inbox", for all bookmarks or per bookmark.
 - 🗂️ **Settings page** with your bookmarks by folder or as one list, filtered by reach and sorted as you like.
-- 🔒 **Everything stays local.** No network requests, no analytics, no account.
+- Settings use Chrome's sync storage. Test URLs stay in the editor. No analytics.
+
+## Advanced matching
+
+Enable **Ignore query parameters** in Options to match `/dashboard?session=42` to the `/dashboard` bookmark. This is off by default. If several bookmarks share a path, the one without a query wins; with only conflicting query variants, the fallback is skipped.
+
+For one bookmark choose **Advanced: wildcard or regex** from its reach menu, toolbar popup or page context menu. Test a URL before saving. The preview tests the pattern alone. Changing to a different reach replaces the rule.
+
+- **Wildcard** matches the entire path. `/projects/*/issues*` accepts nested paths; `*` matches zero or more characters, including `/`. All other characters are literal.
+- **Regex** searches the path. `^/projects/[0-9]+/issues/?$` matches numeric project IDs. Use [RE2 syntax](https://github.com/google/re2/wiki/Syntax) without delimiters. Lookaround and backreferences are unsupported. The bundled RE2JS 2.12.0 library is licensed separately (see `src/re2js.LICENSE`).
+- Rules use the URL-encoded path on the bookmark's host and port (ignoring `www.`). Include `?query` and `#fragment` independently or enable case-insensitive matching. For example, with queries included, `/mail?account=work*` matches `/mail?account=work&view=inbox`.
 
 ## How it works
 
@@ -48,6 +60,7 @@ Each bookmark has its own reach:
 | Reach | What gets the bookmark's name |
 |---|---|
 | **Only this address** *(default)* | The bookmarked page itself. |
+| **Advanced** | Pages matching a wildcard or regular expression in any tab on the same host. |
 | **This address and below** | Once the tab has been on the bookmarked address, the pages under it: `example.com/docs` also names `example.com/docs/a/b`. |
 | **Pages whose address contains** | Every page of the bookmark's host whose path, query or `#fragment` contains a text, in any tab, also for links opened from mail. Separate alternatives with a space. |
 | **The whole site** | Once the tab has been on the bookmarked address, every page of that host. A non-default port is part of the host, so `localhost:3000` and `localhost:8040` are different sites. |
@@ -60,9 +73,11 @@ Each bookmark has its own reach:
 The most specific bookmark wins:
 
 1. the bookmark of the page itself,
-2. then "address contains",
-3. then "this address and below" (the deepest one),
-4. then the last "whole site" bookmark the tab came through.
+2. advanced rules (longest pattern first),
+3. matching without query parameters if enabled,
+4. then "address contains",
+5. then "this address and below" (the deepest one),
+6. then the last "whole site" bookmark the tab came through.
 
 A page with a bookmark of its own shows that name, and the next page returns to the "whole site" name. Leaving the host ends the trail; a link opened in a new tab keeps it.
 

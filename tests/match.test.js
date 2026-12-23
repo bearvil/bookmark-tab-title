@@ -294,3 +294,36 @@ test('a bookmark turned off names no page, and another bookmark of the host may 
   assert.equal(resolve(scoped, s, { url: 'https://mail.google.com/mail/u/1/x', off: new Set(['mail.google.com/mail/u/1']) }).bookmark, null);
   assert.equal(resolve(scoped, s, { url: A }).own, undefined);
 });
+import { patternMatches, patternSetting, validPattern } from '../src/pattern.js';
+
+test('query fallback is opt-in, preserves exact choices and skips ambiguous accounts', () => {
+  const bookmark = (query) => ({ title: query || 'home', url: `https://e.com/a${query}` });
+  const look = (queries, ignoreQuery = true) =>
+    resolve(buildIndex(queries.map(bookmark)), new Map(), { url: 'https://e.com/a?id=3', ignoreQuery }).bookmark?.title;
+  assert.equal(look([''], false), undefined);
+  assert.equal(look(['?id=2']), '?id=2');
+  assert.equal(look(['?id=1', '?id=2']), undefined);
+  assert.equal(look(['?id=1', '', '?id=2']), 'home');
+  assert.equal(look(['', '?id=3']), '?id=3');
+});
+
+test('wildcards match whole paths, with literal punctuation and optional query, fragment and case', () => {
+  const match = (text, url, flags = {}) => patternMatches(patternSetting({ mode: 'wildcard', text, ...flags }), 'https://e.com/', url);
+  assert.ok(match('/a/*/x.y', 'https://www.e.com/a/b/c/x.y?q=1#top'));
+  assert.ok(!match('/a/*/x.y', 'https://e.com/a/b/xay'));
+  assert.ok(!match('/a/*', 'https://e.com/b/a/b'));
+  assert.ok(!match('*', 'https://e.com:8080/a'));
+  assert.ok(!match('*', 'https://other.com/a'));
+  assert.ok(match('/A?x=*#top', 'https://e.com/a?x=1#top', { includeQuery: true, includeHash: true, ignoreCase: true }));
+});
+
+test('RE2 rules work on fresh tabs, respect disabled bookmarks and yield to direct matches', () => {
+  const rule = patternSetting({ mode: 'regex', text: '^/item/[0-9]+$' });
+  const index = buildIndex([{ title: 'Items', url: 'https://x/items' }, { title: 'Ten', url: 'https://x/item/10' }]);
+  const match = (id, off) => resolve(index, new Map([['x/items', rule]]), { url: `https://x/item/${id}`, off }).bookmark?.title;
+  assert.equal(match('45?mode=edit'), 'Items');
+  assert.equal(match('x'), undefined);
+  assert.equal(match('10'), 'Ten');
+  assert.equal(match('45', new Set(['x/items'])), undefined);
+  for (const text of ['[', '', 'x'.repeat(513), '(?=x)']) assert.ok(!validPattern({ ...rule, text }));
+});

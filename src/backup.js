@@ -2,7 +2,7 @@
 // normalized address, so an imported setting applies to every bookmark with the same address, in any folder,
 // under any name, also one added later. No chrome APIs here: the settings page reads and writes the storage.
 import { normalizeUrl, SCOPES } from './match.js';
-import { APPEND_KEY, cleanScope, DISABLED_KEY, OFF_PREFIX, SCOPE_PREFIX, TITLE_PREFIX } from './settings.js';
+import { APPEND_KEY, cleanScope, DISABLED_KEY, IGNORE_QUERY, OFF_PREFIX, SCOPE_PREFIX, TITLE_PREFIX } from './settings.js';
 
 export const APP = 'bookmark-tab-title';
 export const FORMAT = 1;
@@ -36,6 +36,7 @@ export function buildExport(stored, bookmarks, now = new Date()) {
     exported: now.toISOString(),
     onForAll: stored[DISABLED_KEY] !== true,
     pageTitleForAll: stored[APPEND_KEY] === true,
+    ignoreQuery: stored[IGNORE_QUERY] === true,
     bookmarks: list,
   };
 }
@@ -65,12 +66,16 @@ export function parseBackup(text) {
       continue;
     }
     const entry = { key, ...cleanScope(item) };
+    if (item.scope === 'advanced' && entry.scope !== 'advanced') {
+      skipped++;
+      continue;
+    }
     if (typeof item.pageTitle === 'boolean') entry.pageTitle = item.pageTitle;
     if (item.on === false) entry.on = false;
     entries.set(key, entry); // the last one of the same address wins
   }
   const flag = (value) => (typeof value === 'boolean' ? value : undefined);
-  return { onForAll: flag(data.onForAll), pageTitleForAll: flag(data.pageTitleForAll), entries: [...entries.values()], skipped };
+  return { onForAll: flag(data.onForAll), ignoreQuery: flag(data.ignoreQuery), pageTitleForAll: flag(data.pageTitleForAll), entries: [...entries.values()], skipped };
 }
 
 // What an import writes: each address in the file gets exactly the file's setting (the default where the file
@@ -79,13 +84,15 @@ export function planImport(parsed, currentPageTitleForAll) {
   const all = parsed.pageTitleForAll ?? currentPageTitleForAll;
   const set = {};
   const remove = [];
+  if (parsed.ignoreQuery === true) set[IGNORE_QUERY] = true;
+  if (parsed.ignoreQuery === false) remove.push(IGNORE_QUERY);
   if (parsed.pageTitleForAll === true) set[APPEND_KEY] = true;
   if (parsed.pageTitleForAll === false) remove.push(APPEND_KEY);
   if (parsed.onForAll === false) set[DISABLED_KEY] = true;
   if (parsed.onForAll === true) remove.push(DISABLED_KEY);
   for (const e of parsed.entries) {
     if (e.scope === 'exact') remove.push(SCOPE_PREFIX + e.key);
-    else set[SCOPE_PREFIX + e.key] = e.scope === 'contains' ? { scope: e.scope, text: e.text } : { scope: e.scope };
+    else set[SCOPE_PREFIX + e.key] = cleanScope(e);
     if (e.pageTitle === undefined || e.pageTitle === all) remove.push(TITLE_PREFIX + e.key);
     else set[TITLE_PREFIX + e.key] = e.pageTitle;
     if (e.on === false) set[OFF_PREFIX + e.key] = true;

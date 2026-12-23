@@ -36,6 +36,13 @@
           </span>
           <input id="append-page-title" class="switch" type="checkbox" role="switch" />
         </label>
+        <label class="row">
+          <span class="row__main">
+            <span class="text-body text-strong" data-i18n="ignoreQuery"></span>
+            <span class="text-caption tone-secondary" data-i18n="queryHint"></span>
+          </span>
+          <input id="ignore-query" class="switch" type="checkbox" role="switch" />
+        </label>
       </section>
 
       <section class="stack">
@@ -132,6 +139,35 @@
       </footer>
     </div>
 
+    <dialog id="advanced" aria-labelledby="rule-title">
+      <form class="stack" id="rule-form">
+        <h2 class="text-title" data-i18n="scope_advanced"></h2>
+        <p class="text-body truncate" id="rule-title"></p>
+        <div class="segmented">
+          <label><input type="radio" name="mode" value="wildcard" /><span data-i18n="wildcard"></span></label>
+          <label><input type="radio" name="mode" value="regex" /><span>Regex (RE2)</span></label>
+        </div>
+        <label class="stack">
+          <span class="text-body" data-i18n="patternLabel"></span>
+          <input id="pattern" class="field" maxlength="512" autocomplete="off" spellcheck="false" autofocus />
+          <span class="text-caption tone-secondary" id="syntax"></span>
+        </label>
+        <div class="actions">
+          <label><input type="checkbox" id="include-query" /> <span data-i18n="includeQuery"></span></label>
+          <label><input type="checkbox" id="include-hash" /> <span data-i18n="includeHash"></span></label>
+          <label><input type="checkbox" id="ignore-case" /> <span data-i18n="ignoreCase"></span></label>
+        </div>
+        <label class="stack">
+          <span class="text-body" data-i18n="testLabel"></span>
+          <input class="field" id="test-url" autocomplete="off" spellcheck="false" />
+        </label>
+        <output class="text-body" id="preview" aria-live="polite"></output>
+        <div class="actions">
+          <button id="save-rule" class="button button--primary" data-i18n="saveRule"></button>
+          <button id="cancel-rule" type="button" class="button button--ghost" data-i18n="importCancel"></button>
+        </div>
+      </form>
+    </dialog>
     <template id="folder">
       <details class="folder">
         <summary class="row folder__head">
@@ -161,9 +197,11 @@
             <option value="below" data-i18n="scope_below"></option>
             <option value="contains" data-i18n="scope_contains"></option>
             <option value="host" data-i18n="scope_host"></option>
+            <option value="advanced" data-i18n="scope_advanced"></option>
           </select>
         </span>
         <input class="field field--compact row__full" type="text" autocomplete="off" spellcheck="false" data-field="text" hidden />
+        <button class="button button--ghost button--compact row__full truncate" type="button" data-field="edit-rule" hidden></button>
       </li>
     </template>
   </body>

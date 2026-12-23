@@ -1,6 +1,7 @@
 import { buildIndex, hostOf, nextTrail, normalizeUrl, originOf, resolve, SCOPES, siteOf, suggestText } from './match.js';
 import {
   getAllScopes,
+  getIgnoreQuery,
   getAppendPageTitle,
   getOnOff,
   getTitleOverrides,
@@ -26,7 +27,7 @@ function getIndex() {
 }
 
 function getScopes() {
-  scopesPromise ??= getAllScopes();
+  scopesPromise ??= Promise.all([getAllScopes(), getIgnoreQuery()]);
   return scopesPromise;
 }
 
@@ -54,6 +55,7 @@ function getOnOffCached() {
 const pendingKey = (tabId) => `pending:${tabId}`;
 const loadKey = (tabId) => `load:${tabId}`;
 const trailKey = (tabId) => `trail:${tabId}`;
+const nameKey = (tabId) => `tabName:${tabId}`;
 
 async function sessionGet(key) {
   return (await chrome.storage.session.get(key))[key];
@@ -69,23 +71,25 @@ async function take(key) {
 async function tabState(tab) {
   const host = hostOf(tab?.url);
   if (!host || !/^https?:/.test(tab.url)) return { supported: false };
-  const [index, scopes, onOff, load, stored] = await Promise.all([
+  const [index, [scopes, ignoreQuery], onOff, load, stored, names] = await Promise.all([
     getIndex(),
     getScopes(),
     getOnOffCached(),
     sessionGet(loadKey(tab.id)),
     sessionGet(trailKey(tab.id)),
+    sessionGet(nameKey(tab.id)),
   ]);
   // In-page navigation keeps the origin of the loaded page; anything else is a different page.
   const loaded = load && originOf(tab.url) === load.origin ? load.urls : [];
   const trail = stored?.host === host ? stored : null;
-  const found = resolve(index, scopes, { url: tab.url, loaded, trail: trail?.urls ?? [], off: onOff.off });
+  const found = resolve(index, scopes, { url: tab.url, loaded, trail: trail?.urls ?? [], off: onOff.off, ignoreQuery });
   const next = nextTrail(trail, host, found);
   if (JSON.stringify(next ?? null) !== JSON.stringify(stored ?? null)) {
     await (next ? chrome.storage.session.set({ [trailKey(tab.id)]: next }) : chrome.storage.session.remove(trailKey(tab.id)));
   }
   // Turned off for every bookmark: everything is worked out as usual (the popup shows it), but no tab is renamed.
-  return { supported: true, host, ...found, direct: found.via === 'address', paused: !onOff.all };
+  const tabName = names?.[originOf(tab.url)] ?? '';
+  return { supported: true, host, ...found, direct: found.via === 'address', paused: !onOff.all, tabName };
 }
 
 const titleOf = (state) => state.bookmark?.title ?? null;
@@ -94,6 +98,7 @@ const titleOf = (state) => state.bookmark?.title ?? null;
 // bookmark's own choice, else the option for every bookmark).
 async function titleMessage(tab) {
   const [state, all, overrides] = await Promise.all([tabState(tab), getAppend(), getOverrides()]);
+  if (state.tabName && !state.paused) return { title: state.tabName, append: false };
   const own = state.bookmark ? overrides.get(normalizeUrl(state.bookmark.url)) : undefined;
   return { title: state.paused ? null : titleOf(state), append: own ?? all };
 }
@@ -101,6 +106,21 @@ async function titleMessage(tab) {
 async function pushTitle(tab) {
   const message = await titleMessage(tab);
   chrome.tabs.sendMessage(tab.id, { type: 'set-title', ...message }, { frameId: 0 }).catch(() => {});
+}
+
+// Keep names in session storage so worker suspension and page reloads are harmless.
+// Never carry an alias to a different origin or to a duplicate tab.
+async function setTabName({ tabId, origin, name }) {
+  const tab = await chrome.tabs.get(tabId);
+  if (!/^https?:/.test(tab.url) || originOf(tab.url) !== origin || typeof name !== 'string') return false;
+  const key = nameKey(tabId);
+  const names = (await sessionGet(key)) ?? {};
+  if (name.trim()) names[origin] = name.trim();
+  else delete names[origin];
+  if (Object.keys(names).length) await chrome.storage.session.set({ [key]: names });
+  else await chrome.storage.session.remove(key);
+  await pushTitle(await chrome.tabs.get(tabId));
+  return true;
 }
 
 async function refreshAllTabs() {
@@ -170,6 +190,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (!SCOPES.includes(scope) || !tab) return;
   const state = await tabState(tab);
   if (!state.bookmark) return;
+  if (scope === 'advanced') return chrome.tabs.create({ url: chrome.runtime.getURL(`src/options/options.html?advanced=${state.bookmark.id}`) });
   if (scope !== 'contains') return setScope(state.bookmark.url, scope);
   const text = containsText(state);
   // Nothing to suggest (a bookmark of the home page): let the person type the text.
@@ -221,7 +242,7 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(async ({ sourceTabId,
 });
 
 chrome.tabs.onRemoved.addListener((tabId) =>
-  chrome.storage.session.remove([pendingKey(tabId), loadKey(tabId), trailKey(tabId)]),
+  chrome.storage.session.remove([pendingKey(tabId), loadKey(tabId), trailKey(tabId), nameKey(tabId)]),
 );
 
 chrome.bookmarks.onCreated.addListener(onBookmarksChanged);
@@ -255,8 +276,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     titleMessage(sender.tab).then(sendResponse);
     return true;
   }
-  // From the popup: only the extension's own pages may ask for a tab's state.
-  if (msg?.type === 'tab-state' && sender.id === chrome.runtime.id && sender.url?.startsWith(chrome.runtime.getURL(''))) {
+  // Only extension pages can inspect or rename a tab.
+  if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(''))) return;
+  if (msg?.type === 'set-tab-name') {
+    setTabName(msg).then(sendResponse, () => sendResponse(false));
+    return true;
+  }
+  if (msg?.type === 'tab-state') {
     chrome.tabs.get(msg.tabId).then(tabState, () => ({ supported: false })).then(sendResponse);
     return true;
   }

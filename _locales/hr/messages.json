@@ -23,6 +23,11 @@
   "popupAddBookmark": {
     "message": "Spremi stranicu kao bookmark"
   },
+  "tabOnly": { "message": "Samo ovaj tab" },
+  "tabHint": { "message": "Vrijedi na ovoj stranici dok ne zatvoriš tab. Bookmark ostaje nepromijenjen." },
+  "tabSave": { "message": "Spremi" },
+  "tabClear": { "message": "Ukloni" },
+  "tabSaveError": { "message": "Spremanje nije uspjelo. Ponovno otvori izbornik." },
   "fieldName": {
     "message": "Naziv bookmarka"
   },
@@ -95,6 +100,24 @@
   "scopeLabel": {
     "message": "Gdje se koristi ovaj naziv"
   },
+  "scope_advanced": { "message": "Napredno: uzorak ili regex" },
+  "menuScope_advanced": { "message": "Napredno: uzorak ili regex…" },
+  "filter_advanced": { "message": "Napredno" },
+  "editRule": { "message": "Uredi napredno pravilo" },
+  "ignoreQuery": { "message": "Zanemari parametre upita" },
+  "queryHint": { "message": "Usporedi host i putanju kad se upit promijeni. Točne adrese i napredna pravila imaju prednost." },
+  "patternLabel": { "message": "Uzorak putanje na ovom hostu" },
+  "wildcard": { "message": "Zamjenski znak" },
+  "wildcardHint": { "message": "Uspoređuje cijelu putanju. * označava bilo koji tekst, uključujući kose crte. Primjer: /projects/*/issues*" },
+  "regexHint": { "message": "Pretraži putanju izrazom RE2 bez graničnika. Primjer: ^/projects/[0-9]+/issues" },
+  "includeQuery": { "message": "Uključi ?upit" },
+  "includeHash": { "message": "Uključi #fragment" },
+  "ignoreCase": { "message": "Zanemari veličinu slova" },
+  "testLabel": { "message": "Provjeri uzorak na URL-u" },
+  "patternYes": { "message": "Uzorak odgovara" },
+  "patternNo": { "message": "Uzorak ne odgovara" },
+  "invalidPattern": { "message": "Unesi valjan uzorak (do 512 znakova). RE2 ne podržava lookaround ni povratne reference." },
+  "saveRule": { "message": "Spremi pravilo" },
   "scope_exact": {
     "message": "Samo ova adresa"
   },
@@ -333,7 +356,7 @@
     "message": "Kad odgovara više bookmarka"
   },
   "howWins": {
-    "message": "Pobjeđuje najspecifičniji: prvo vlastiti bookmark stranice, zatim „Stranice čija adresa sadrži”, pa „Ova adresa i sve ispod” i na kraju posljednji bookmark s dosegom „Cijeli host” koji je tab otvorio. Nakon stranice koja ima vlastiti bookmark, sljedeća se stranica vraća na naziv cijelog hosta."
+    "message": "Prednost ima vlastiti bookmark stranice, zatim napredna pravila (najdulji uzorak prvi), adresa bez upita, „Stranice čija adresa sadrži”, „Ova adresa i sve ispod” i na kraju „Cijeli host”."
   },
   "howTrail": {
     "message": "„Ova adresa i sve ispod” i „Cijeli host” prestaju vrijediti kad tab napusti host; poveznica otvorena u novom tabu ih zadržava. Postavka je zajednička: mijenjaš je ovdje, u prozorčiću proširenja ili desnim klikom na stranicu."
